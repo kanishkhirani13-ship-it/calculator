@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>All-in-One Calculator</title>
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --panel: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --btn: #f9fafb;
+      --btn-hover: #e5e7eb;
+      --op: #eef2ff;
+      --op-text: #1d4ed8;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px;
+      color: var(--text);
+    }
+    .app {
+      width: 100%;
+      max-width: 440px;
+      background: var(--panel);
+      border-radius: 18px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.1);
+      overflow: hidden;
+      position: relative;
+      border: 1px solid var(--border);
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      background: #fff;
+    }
+    .menu-btn {
+      background: none;
+      border: none;
+      font-size: 1.4rem;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 8px;
+      color: var(--text);
+      line-height: 1;
+    }
+    .menu-btn:hover { background: var(--btn-hover); }
+    .mode-title { font-size: 1.15rem; font-weight: 700; margin: 0; }
+
+    /* Drawer Menu */
+    .drawer-backdrop {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.35);
+      z-index: 20;
+    }
+    .drawer-backdrop.open { display: block; }
+    .drawer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 260px;
+      background: #fff;
+      z-index: 30;
+      transform: translateX(-100%);
+      transition: transform 0.22s ease;
+      overflow-y: auto;
+      padding: 14px 10px 24px;
+      box-shadow: 4px 0 20px rgba(0,0,0,0.12);
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-section {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      padding: 12px 12px 6px;
+    }
+    .drawer-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: none;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .drawer-item:hover { background: var(--btn-hover); }
+    .drawer-item.active {
+      background: var(--op);
+      color: var(--op-text);
+      font-weight: 700;
+    }
+
+    /* Views */
+    .view { display: none; padding: 14px; }
+    .view.active { display: block; }
+
+    /* Calculator Display */
+    .display {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      text-align: right;
+      margin-bottom: 12px;
+    }
+    .expr {
+      font-size: 0.85rem;
+      color: var(--muted);
+      min-height: 18px;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .main-val {
+      font-size: 2rem;
+      font-weight: 700;
+      overflow-x: auto;
+      white-space: nowrap;
+      margin-top: 4px;
+    }
+
+    /* Grids */
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .btn {
+      padding: 14px 6px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--btn);
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .btn:hover { background: var(--btn-hover); }
+    .btn.op { background: var(--op); color: var(--op-text); }
+    .btn.eq { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn.eq:hover { background: var(--accent-hover); }
+    .btn.sm { padding: 10px 4px; font-size: 0.86rem; }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .sci-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--op);
+      color: var(--op-text);
+      font-weight: 700;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    /* Programmer */
+    .bases {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-family: monospace;
+      font-size: 0.9rem;
+    }
+    .base-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 4px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .base-row.active { background: var(--op); color: var(--op-text); font-weight: 700; }
+
+    /* Form Controls for Date & Converter */
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; color: #374151; }
+    .field input, .field select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      font-size: 1rem;
+      background: #fff;
+    }
+    .result-card {
+      background: #eff6ff;
+      color: #1e3a8a;
+      padding: 14px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      margin-top: 10px;
+      line-height: 1.5;
+    }
+    .note { font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <button class="menu-btn" onclick="toggleDrawer()" title="Modes">⋮</button>
+      <h1 class="mode-title" id="modeTitle">Standard</h1>
+    </div>
+
+    <div class="drawer-backdrop" id="backdrop" onclick="toggleDrawer()"></div>
+    <nav class="drawer" id="drawer">
+      <div class="drawer-section">Calculator</div>
+      <button class="drawer-item active" data-mode="standard" onclick="selectMode('standard', 'Standard')">Standard</button>
+      <button class="drawer-item" data-mode="scientific" onclick="selectMode('scientific', 'Scientific')">Scientific</button>
+      <button class="drawer-item" data-mode="programmer" onclick="selectMode('programmer', 'Programmer')">Programmer</button>
+      <button class="drawer-item" data-mode="date" onclick="selectMode('date', 'Date Calculation')">Date Calculation</button>
+
+      <div class="drawer-section">Converter</div>
+      <button class="drawer-item" data-mode="conv-currency" onclick="selectMode('conv-currency', 'Currency')">Currency</button>
+      <button class="drawer-item" data-mode="conv-volume" onclick="selectMode('conv-volume', 'Volume')">Volume</button>
+      <button class="drawer-item" data-mode="conv-length" onclick="selectMode('conv-length', 'Length')">Length</button>
+      <button class="drawer-item" data-mode="conv-weight" onclick="selectMode('conv-weight', 'Weight & Mass')">Weight &amp; Mass</button>
+      <button class="drawer-item" data-mode="conv-temp" onclick="selectMode('conv-temp', 'Temperature')">Temperature</button>
+      <button class="drawer-item" data-mode="conv-energy" onclick="selectMode('conv-energy', 'Energy')">Energy</button>
+      <button class="drawer-item" data-mode="conv-area" onclick="selectMode('conv-area', 'Area')">Area</button>
+      <button class="drawer-item" data-mode="conv-speed" onclick="selectMode('conv-speed', 'Speed')">Speed</button>
+      <button class="drawer-item" data-mode="conv-time" onclick="selectMode('conv-time', 'Time')">Time</button>
+      <button class="drawer-item" data-mode="conv-power" onclick="selectMode('conv-power', 'Power')">Power</button>
+      <button class="drawer-item" data-mode="conv-data" onclick="selectMode('conv-data', 'Data')">Data</button>
+      <button class="drawer-item" data-mode="conv-pressure" onclick="selectMode('conv-pressure', 'Pressure')">Pressure</button>
+      <button class="drawer-item" data-mode="conv-angle" onclick="selectMode('conv-angle', 'Angle')">Angle</button>
+    </nav>
+
+    <!-- STANDARD CALCULATOR -->
+    <div class="view active" id="view-standard">
+      <div class="display">
+        <div class="expr" id="stdExpr"></div>
+        <div class="main-val" id="stdVal">0</div>
+      </div>
+      <div class="grid-4">
+        <button class="btn op" onclick="stdAction('%')">%</button>
+        <button class="btn op" onclick="stdClearEntry()">CE</button>
+        <button class="btn op" onclick="stdClear()">C</button>
+        <button class="btn op" onclick="stdBack()">⌫</button>
+
+        <button class="btn op" onclick="stdUnary('inv')">1/x</button>
+        <button class="btn op" onclick="stdUnary('sqr')">x²</button>
+        <button class="btn op" onclick="stdUnary('sqrt')">√x</button>
+        <button class="btn op" onclick="stdOp('/')">÷</button>
+
+        <button class="btn" onclick="stdDigit('7')">7</button>
+        <button class="btn" onclick="stdDigit('8')">8</button>
+        <button class="btn" onclick="stdDigit('9')">9</button>
+        <button class="btn op" onclick="stdOp('*')">×</button>
+
+        <button class="btn" onclick="stdDigit('4')">4</button>
+        <button class="btn" onclick="stdDigit('5')">5</button>
+        <button class="btn" onclick="stdDigit('6')">6</button>
+        <button class="btn op" onclick="stdOp('-')">−</button>
+
+        <button class="btn" onclick="stdDigit('1')">1</button>
+        <button class="btn" onclick="stdDigit('2')">2</button>
+        <button class="btn" onclick="stdDigit('3')">3</button>
+        <button class="btn op" onclick="stdOp('+')">+</button>
+
+        <button class="btn" onclick="stdUnary('neg')">±</button>
+        <button class="btn" onclick="stdDigit('0')">0</button>
+        <button class="btn" onclick="stdDot()">.</button>
+        <button class="btn eq" onclick="stdEqual()">=</button>
+      </div>
+    </div>
+
+    <!-- SCIENTIFIC CALCULATOR -->
+    <div class="view" id="view-scientific">
+      <div class="sci-bar">
+        <button class="pill" id="angleBtn" onclick="toggleAngleMode()">DEG</button>
+        <span style="font-size:0.8rem;color:var(--muted)">Full Scientific</span>
+      </div>
+      <div class="display">
+        <div class="expr" id="sciExpr"></div>
+        <div class="main-val" id="sciVal">0</div>
+      </div>
+      <div class="grid-5">
+        <button class="btn sm op" onclick="sciFunc('sin')">sin</button>
+        <button class="btn sm op" onclick="sciFunc('cos')">cos</button>
+        <button class="btn sm op" onclick="sciFunc('tan')">tan</button>
+        <button class="btn sm op" onclick="sciConst('pi')">π</button>
+        <button class="btn sm op" onclick="sciConst('e')">e</button>
+
+        <button class="btn sm op" onclick="sciFunc('asin')">sin⁻¹</button>
+        <button class="btn sm op" onclick="sciFunc('acos')">cos⁻¹</button>
+        <button class="btn sm op" onclick="sciFunc('atan')">tan⁻¹</button>
+        <button class="btn sm op" onclick="sciFunc('log')">log</button>
+        <button class="btn sm op" onclick="sciFunc('ln')">ln</button>
+
+        <button class="btn sm op" onclick="sciFunc('sqr')">x²</button>
+        <button class="btn sm op" onclick="sciFunc('cube')">x³</button>
+        <button class="btn sm op" onclick="sciOp('^')">xʸ</button>
+        <button class="btn sm op" onclick="sciFunc('sqrt')">√x</button>
+        <button class="btn sm op" onclick="sciFunc('cbrt')">∛x</button>
+
+        <button class="btn sm op" onclick="sciFunc('fact')">n!</button>
+        <button class="btn sm op" onclick="sciFunc('inv')">1/x</button>
+        <button class="btn sm op" onclick="sciFunc('abs')">|x|</button>
+        <button class="btn sm op" onclick="sciFunc('exp10')">10ˣ</button>
+        <button class="btn sm op" onclick="sciFunc('exp')">eˣ</button>
+
+        <button class="btn sm op" onclick="sciToken('(')">(</button>
+        <button class="btn sm op" onclick="sciToken(')')">)</button>
+        <button class="btn sm op" onclick="sciOp('%')">mod</button>
+        <button class="btn sm op" onclick="sciClear()">C</button>
+        <button class="btn sm op" onclick="sciBack()">⌫</button>
+
+        <button class="btn sm" onclick="sciToken('7')">7</button>
+        <button class="btn sm" onclick="sciToken('8')">8</button>
+        <button class="btn sm" onclick="sciToken('9')">9</button>
+        <button class="btn sm op" onclick="sciOp('/')">÷</button>
+        <button class="btn sm op" onclick="sciOp('*')">×</button>
+
+        <button class="btn sm" onclick="sciToken('4')">4</button>
+        <button class="btn sm" onclick="sciToken('5')">5</button>
+        <button class="btn sm" onclick="sciToken('6')">6</button>
+        <button class="btn sm op" onclick="sciOp('-')">−</button>
+        <button class="btn sm op" onclick="sciOp('+')">+</button>
+
+        <button class="btn sm" onclick="sciToken('1')">1</button>
+        <button class="btn sm" onclick="sciToken('2')">2</button>
+        <button class="btn sm" onclick="sciToken('3')">3</button>
+        <button class="btn sm" onclick="sciToken('0')">0</button>
+        <button class="btn sm eq" onclick="sciEval()">=</button>
+      </div>
+      <div style="margin-top:6px;">
+        <button class="btn sm" style="width:100%" onclick="sciToken('.')">. (Decimal)</button>
+      </div>
+    </div>
+
+    <!-- PROGRAMMER CALCULATOR -->
+    <div class="view" id="view-programmer">
+      <div class="display">
+        <div class="expr" id="progExpr"></div>
+        <div class="main-val" id="progVal">0</div>
+      </div>
+      <div class="bases">
+        <div class="base-row" id="row-16" onclick="setProgBase(16)"><span>HEX</span><span id="val-16">0</span></div>
+        <div class="base-row active" id="row-10" onclick="setProgBase(10)"><span>DEC</span><span id="val-10">0</span></div>
+        <div class="base-row" id="row-8" onclick="setProgBase(8)"><span>OCT</span><span id="val-8">0</span></div>
+        <div class="base-row" id="row-2" onclick="setProgBase(2)"><span>BIN</span><span id="val-2">0</span></div>
+      </div>
+      <div class="grid-5" id="progKeys">
+        <button class="btn sm hex" onclick="progDigit('A')">A</button>
+        <button class="btn sm hex" onclick="progDigit('B')">B</button>
+        <button class="btn sm op" onclick="progBit('AND')">AND</button>
+        <button class="btn sm op" onclick="progBit('OR')">OR</button>
+        <button class="btn sm op" onclick="progClear()">C</button>
+
+        <button class="btn sm hex" onclick="progDigit('C')">C</button>
+        <button class="btn sm hex" onclick="progDigit('D')">D</button>
+        <button class="btn sm op" onclick="progBit('XOR')">XOR</button>
+        <button class="btn sm op" onclick="progNot()">NOT</button>
+        <button class="btn sm op" onclick="progBack()">⌫</button>
+
+        <button class="btn sm hex" onclick="progDigit('E')">E</button>
+        <button class="btn sm hex" onclick="progDigit('F')">F</button>
+        <button class="btn sm oct" onclick="progDigit('7')">7</button>
+        <button class="btn sm dec" onclick="progDigit('8')">8</button>
+        <button class="btn sm dec" onclick="progDigit('9')">9</button>
+
+        <button class="btn sm oct" onclick="progDigit('4')">4</button>
+        <button class="btn sm oct" onclick="progDigit('5')">5</button>
+        <button class="btn sm oct" onclick="progDigit('6')">6</button>
+        <button class="btn sm op" onclick="progOp('/')">÷</button>
+        <button class="btn sm op" onclick="progOp('*')">×</button>
+
+        <button class="btn sm bin" onclick="progDigit('1')">1</button>
+        <button class="btn sm oct" onclick="progDigit('2')">2</button>
+        <button class="btn sm oct" onclick="progDigit('3')">3</button>
+        <button class="btn sm op" onclick="progOp('-')">−</button>
+        <button class="btn sm op" onclick="progOp('+')">+</button>
+
+        <button class="btn sm bin" style="grid-column: span 3;" onclick="progDigit('0')">0</button>
+        <button class="btn sm eq" style="grid-column: span 2;" onclick="progEqual()">=</button>
+      </div>
+    </div>
+
+    <!-- DATE CALCULATION -->
+    <div class="view" id="view-date">
+      <div class="field">
+        <label>Calculation Type</label>
+        <select id="dateMode" onchange="toggleDateMode()">
+          <option value="diff">Difference between two dates</option>
+          <option value="addsub">Add or subtract days</option>
+        </select>
+      </div>
+
+      <div id="dateDiffBox">
+        <div class="field">
+          <label>From Date</label>
+          <input type="date" id="dateFrom" onchange="calcDateDiff()" />
+        </div>
+        <div class="field">
+          <label>To Date</label>
+          <input type="date" id="dateTo" onchange="calcDateDiff()" />
+        </div>
+        <div class="result-card" id="dateDiffRes">Select dates to see difference</div>
+      </div>
+
+      <div id="dateAddBox" style="display:none;">
+        <div class="field">
+          <label>Start Date</label>
+          <input type="date" id="dateStart" onchange="calcDateAdd()" />
+        </div>
+        <div class="field">
+          <label>Operation</label>
+          <select id="dateAddOp" onchange="calcDateAdd()">
+            <option value="add">Add (+)</option>
+            <option value="sub">Subtract (−)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Days</label>
+          <input type="number" id="dateDays" value="0" oninput="calcDateAdd()" />
+        </div>
+        <div class="result-card" id="dateAddRes">Result date will appear here</div>
+      </div>
+    </div>
+
+    <!-- CONVERTER VIEW -->
+    <div class="view" id="view-converter">
+      <div class="field">
+        <label>From</label>
+        <input type="number" id="convInput" value="1" oninput="runConvert()" />
+        <select id="convFrom" style="margin-top:8px;" onchange="runConvert()"></select>
+      </div>
+      <div class="field">
+        <label>To</label>
+        <select id="convTo" onchange="runConvert()"></select>
+      </div>
+      <div class="result-card" id="convOutput">1</div>
+      <div class="note" id="convNote"></div>
+    </div>
+  </div>
+
+  <script>
+    /* Drawer & Navigation */
+    function toggleDrawer() {
+      document.getElementById('drawer').classList.toggle('open');
+      document.getElementById('backdrop').classList.toggle('open');
+    }
+
+    function selectMode(mode, label) {
+      document.getElementById('modeTitle').textContent = label;
+      document.querySelectorAll('.drawer-item').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === mode);
+      });
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+
+      if (mode.startsWith('conv-')) {
+        document.getElementById('view-converter').classList.add('active');
+        setupConverter(mode.replace('conv-', ''));
+      } else {
+        document.getElementById('view-' + mode).classList.add('active');
+      }
+      toggleDrawer();
+    }
+
+    /* ================= STANDARD CALCULATOR ================= */
+    let stdCurr = '0', stdPrev = null, stdOperator = null, stdReset = false;
+    function updateStd() {
+      document.getElementById('stdVal').textContent = stdCurr;
+      document.getElementById('stdExpr').textContent = stdPrev !== null && stdOperator ? `${stdPrev} ${stdOperator}` : '';
+    }
+    function stdDigit(d) {
+      if (stdCurr === '0' || stdReset) { stdCurr = d; stdReset = false; }
+      else { stdCurr += d; }
+      updateStd();
+    }
+    function stdDot() {
+      if (stdReset) { stdCurr = '0.'; stdReset = false; }
+      else if (!stdCurr.includes('.')) { stdCurr += '.'; }
+      updateStd();
+    }
+    function stdClear() { stdCurr = '0'; stdPrev = null; stdOperator = null; stdReset = false; updateStd(); }
+    function stdClearEntry() { stdCurr = '0'; updateStd(); }
+    function stdBack() {
+      if (stdReset) return;
+      stdCurr = stdCurr.length > 1 ? stdCurr.slice(0, -1) : '0';
+      updateStd();
+    }
+    function stdOp(op) {
+      if (stdOperator && !stdReset) stdEqual();
+      stdPrev = parseFloat(stdCurr);
+      stdOperator = op;
+      stdReset = true;
+      updateStd();
+    }
+    function stdEqual() {
+      if (stdOperator === null || stdPrev === null) return;
+      const b = parseFloat(stdCurr);
+      let res = 0;
+      if (stdOperator === '+') res = stdPrev + b;
+      if (stdOperator === '-') res = stdPrev - b;
+      if (stdOperator === '*') res = stdPrev * b;
+      if (stdOperator === '/') res = b === 0 ? 'Cannot divide by 0' : stdPrev / b;
+      stdCurr = typeof res === 'number' ? String(Number(res.toFixed(10))) : res;
+      stdPrev = null; stdOperator = null; stdReset = true;
+      updateStd();
+    }
+    function stdAction(type) {
+      if (type === '%') {
+        const val = parseFloat(stdCurr);
+        stdCurr = String(stdPrev !== null ? (stdPrev * val) / 100 : val / 100);
+        updateStd();
+      }
+    }
+    function stdUnary(fn) {
+      const v = parseFloat(stdCurr);
+      if (Number.isNaN(v)) return;
+      let r = v;
+      if (fn === 'inv') r = v === 0 ? 'Cannot divide by 0' : 1 / v;
+      if (fn === 'sqr') r = v * v;
+      if (fn === 'sqrt') r = v < 0 ? 'Invalid input' : Math.sqrt(v);
+      if (fn === 'neg') r = -v;
+      stdCurr = typeof r === 'number' ? String(Number(r.toFixed(10))) : r;
+      stdReset = true;
+      updateStd();
+    }
+
+    /* ================= SCIENTIFIC CALCULATOR ================= */
+    let sciExprStr = '', isDeg = true;
+    function toggleAngleMode() {
+      isDeg = !isDeg;
+      document.getElementById('angleBtn').textContent = isDeg ? 'DEG' : 'RAD';
+    }
+    function updateSci(valText) {
+      document.getElementById('sciExpr').textContent = sciExprStr;
+      if (valText !== undefined) document.getElementById('sciVal').textContent = valText;
+    }
+    function sciToken(t) { sciExprStr += t; updateSci(sciExprStr || '0'); }
+    function sciOp(op) { sciExprStr += op; updateSci(sciExprStr); }
+    function sciConst(c) { sciExprStr += c === 'pi' ? 'π' : 'e'; updateSci(sciExprStr); }
+    function sciClear() { sciExprStr = ''; updateSci('0'); }
+    function sciBack() { sciExprStr = sciExprStr.slice(0, -1); updateSci(sciExprStr || '0'); }
+    function factorial(n) {
+      if (n < 0 || !Number.isInteger(n)) return NaN;
+      if (n > 170) return Infinity;
+      let f = 1;
+      for (let i = 2; i <= n; i++) f *= i;
+      return f;
+    }
+    function sciFunc(fn) {
+      const val = evaluateSciString(sciExprStr || document.getElementById('sciVal').textContent);
+      if (Number.isNaN(val)) { updateSci('Error'); return; }
+      const toRad = x => isDeg ? (x * Math.PI) / 180 : x;
+      const fromRad = x => isDeg ? (x * 180) / Math.PI : x;
+      let r = val;
+      switch (fn) {
+        case 'sin': r = Math.sin(toRad(val)); break;
+        case 'cos': r = Math.cos(toRad(val)); break;
+        case 'tan': r = Math.tan(toRad(val)); break;
+        case 'asin': r = fromRad(Math.asin(val)); break;
+        case 'acos': r = fromRad(Math.acos(val)); break;
+        case 'atan': r = fromRad(Math.atan(val)); break;
+        case 'log': r = Math.log10(val); break;
+        case 'ln': r = Math.log(val); break;
+        case 'sqr': r = Math.pow(val, 2); break;
+        case 'cube': r = Math.pow(val, 3); break;
+        case 'sqrt': r = Math.sqrt(val); break;
+        case 'cbrt': r = Math.cbrt(val); break;
+        case 'fact': r = factorial(val); break;
+        case 'inv': r = 1 / val; break;
+        case 'abs': r = Math.abs(val); break;
+        case 'exp10': r = Math.pow(10, val); break;
+        case 'exp': r = Math.exp(val); break;
+      }
+      if (!Number.isFinite(r)) { updateSci('Math Error'); sciExprStr = ''; return; }
+      const out = String(Number(r.toFixed(10)));
+      document.getElementById('sciExpr').textContent = `${fn}(${val})`;
+      document.getElementById('sciVal').textContent = out;
+      sciExprStr = out;
+    }
+    function evaluateSciString(str) {
+      try {
+        const cleaned = str
+          .replace(/π/g, `(${Math.PI})`)
+          .replace(/\be\b/g, `(${Math.E})`)
+          .replace(/\^/g, '**');
+        if (!/^[0-9+\-*/().%\s*]+$/.test(cleaned)) return NaN;
+        return Function(`"use strict"; return (${cleaned});`)();
+      } catch {
+        return NaN;
+      }
+    }
+    function sciEval() {
+      if (!sciExprStr) return;
+      const res = evaluateSciString(sciExprStr);
+      if (!Number.isFinite(res)) {
+        updateSci('Syntax Error');
+        return;
+      }
+      const out = String(Number(res.toFixed(10)));
+      document.getElementById('sciExpr').textContent = sciExprStr + ' =';
+      document.getElementById('sciVal').textContent = out;
+      sciExprStr = out;
+    }
+
+    /* ================= PROGRAMMER CALCULATOR ================= */
+    let progBase = 10, progCurr = 0, progPrev = null, progOperator = null, progReset = false;
+    function setProgBase(b) {
+      progBase = b;
+      [16, 10, 8, 2].forEach(x => document.getElementById('row-' + x).classList.toggle('active', x === b));
+      document.querySelectorAll('#progKeys .hex').forEach(btn => btn.disabled = b < 16);
+      document.querySelectorAll('#progKeys .dec').forEach(btn => btn.disabled = b < 10);
+      document.querySelectorAll('#progKeys .oct').forEach(btn => btn.disabled = b < 8);
+      renderProg();
+    }
+    function renderProg() {
+      const n = Math.trunc(progCurr);
+      document.getElementById('progVal').textContent = n.toString(progBase).toUpperCase();
+      document.getElementById('val-16').textContent = (n >>> 0).toString(16).toUpperCase();
+      document.getElementById('val-10').textContent = n.toString(10);
+      document.getElementById('val-8').textContent = (n >>> 0).toString(8);
+      document.getElementById('val-2').textContent = (n >>> 0).toString(2);
+      document.getElementById('progExpr').textContent = progPrev !== null && progOperator ? `${progPrev.toString(progBase).toUpperCase()} ${progOperator}` : '';
+    }
+    function progDigit(ch) {
+      let str = progReset ? '' : Math.trunc(progCurr).toString(progBase);
+      if (str === '0') str = '';
+      str += ch;
+      const parsed = parseInt(str, progBase);
+      if (!Number.isNaN(parsed)) { progCurr = parsed; progReset = false; }
+      renderProg();
+    }
+    function progClear() { progCurr = 0; progPrev = null; progOperator = null; progReset = false; renderProg(); }
+    function progBack() {
+      let str = Math.trunc(progCurr).toString(progBase);
+      str = str.length > 1 ? str.slice(0, -1) : '0';
+      progCurr = parseInt(str, progBase) || 0;
+      renderProg();
+    }
+    function progOp(op) { progPrev = Math.trunc(progCurr); progOperator = op; progReset = true; renderProg(); }
+    function progBit(op) { progPrev = Math.trunc(progCurr); progOperator = op; progReset = true; renderProg(); }
+    function progNot() { progCurr = ~Math.trunc(progCurr); progReset = true; renderProg(); }
+    function progEqual() {
+      if (progPrev === null || !progOperator) return;
+      const a = progPrev, b = Math.trunc(progCurr);
+      let r = b;
+      if (progOperator === '+') r = a + b;
+      if (progOperator === '-') r = a - b;
+      if (progOperator === '*') r = a * b;
+      if (progOperator === '/') r = b === 0 ? 0 : Math.trunc(a / b);
+      if (progOperator === 'AND') r = a & b;
+      if (progOperator === 'OR') r = a | b;
+      if (progOperator === 'XOR') r = a ^ b;
+      progCurr = r; progPrev = null; progOperator = null; progReset = true;
+      renderProg();
+    }
+    setProgBase(10);
+
+    /* ================= DATE CALCULATION ================= */
+    const todayStr = new Date().toISOString().split('T')[0];
+    document.getElementById('dateFrom').value = todayStr;
+    document.getElementById('dateTo').value = todayStr;
+    document.getElementById('dateStart').value = todayStr;
+
+    function toggleDateMode() {
+      const m = document.getElementById('dateMode').value;
+      document.getElementById('dateDiffBox').style.display = m === 'diff' ? 'block' : 'none';
+      document.getElementById('dateAddBox').style.display = m === 'addsub' ? 'block' : 'none';
+    }
+    function calcDateDiff() {
+      const d1 = new Date(document.getElementById('dateFrom').value);
+      const d2 = new Date(document.getElementById('dateTo').value);
+      if (Number.isNaN(d1.getTime()) || Number.isNaN(d2.getTime())) return;
+      const diffDays = Math.round(Math.abs(d2 - d1) / (1000 * 60 * 60 * 24));
+      const weeks = Math.floor(diffDays / 7);
+      const remDays = diffDays % 7;
+      document.getElementById('dateDiffRes').textContent =
+        diffDays === 0 ? 'Same dates (0 days)' : `${diffDays} days (${weeks} weeks, ${remDays} days)`;
+    }
+    function calcDateAdd() {
+      const start = new Date(document.getElementById('dateStart').value);
+      const days = parseInt(document.getElementById('dateDays').value, 10) || 0;
+      const op = document.getElementById('dateAddOp').value;
+      if (Number.isNaN(start.getTime())) return;
+      start.setDate(start.getDate() + (op === 'add' ? days : -days));
+      document.getElementById('dateAddRes').textContent = start.toDateString();
+    }
+    calcDateDiff(); calcDateAdd();
+
+    /* ================= ALL CONVERTERS ================= */
+    const CONVERTERS = {
+      currency: {
+        note: 'Approximate offline reference rates (base: USD).',
+        units: {
+          'USD ($)': 1,
+          'INR (₹)': 84.5,
+          'EUR (€)': 0.92,
+          'GBP (£)': 0.79,
+          'JPY (¥)': 154.0,
+          'AED (د.إ)': 3.6725,
+          'AUD (A$)': 1.52,
+          'CAD (C$)': 1.39
+        }
+      },
+      volume: {
+        units: {
+          'Liters': 1,
+          'Milliliters': 0.001,
+          'Cubic Meters': 1000,
+          'Cubic Centimeters': 0.001,
+          'Gallons (US)': 3.78541,
+          'Quarts (US)': 0.946353,
+          'Pints (US)': 0.473176,
+          'Cups (US)': 0.236588
+        }
+      },
+      length: {
+        units: {
+          'Meters': 1,
+          'Kilometers': 1000,
+          'Centimeters': 0.01,
+          'Millimeters': 0.001,
+          'Miles': 1609.344,
+          'Yards': 0.9144,
+          'Feet': 0.3048,
+          'Inches': 0.0254
+        }
+      },
+      weight: {
+        units: {
+          'Kilograms': 1,
+          'Grams': 0.001,
+          'Milligrams': 0.000001,
+          'Metric Tons': 1000,
+          'Pounds': 0.45359237,
+          'Ounces': 0.0283495
+        }
+      },
+      temp: {
+        special: true,
+        units: ['Celsius (°C)', 'Fahrenheit (°F)', 'Kelvin (K)']
+      },
+      energy: {
+        units: {
+          'Joules': 1,
+          'Kilojoules': 1000,
+          'Calories': 4.184,
+          'Kilocalories': 4184,
+          'Watt-hours': 3600,
+          'Kilowatt-hours': 3600000
+        }
+      },
+      area: {
+        units: {
+          'Square Meters': 1,
+          'Square Kilometers': 1000000,
+          'Square Centimeters': 0.0001,
+          'Square Feet': 0.092903,
+          'Square Inches': 0.00064516,
+          'Acres': 4046.8564,
+          'Hectares': 10000
+        }
+      },
+      speed: {
+        units: {
+          'Meters per second': 1,
+          'Kilometers per hour': 0.27777778,
+          'Miles per hour': 0.44704,
+          'Knots': 0.514444,
+          'Feet per second': 0.3048
+        }
+      },
+      time: {
+        units: {
+          'Seconds': 1,
+          'Milliseconds': 0.001,
+          'Minutes': 60,
+          'Hours': 3600,
+          'Days': 86400,
+          'Weeks': 604800,
+          'Years (365d)': 31536000
+        }
+      },
+      power: {
+        units: {
+          'Watts': 1,
+          'Kilowatts': 1000,
+          'Megawatts': 1000000,
+          'Horsepower (mechanical)': 745.69987
+        }
+      },
+      data: {
+        units: {
+          'Bytes': 1,
+          'Bits': 0.125,
+          'Kilobytes (KB)': 1024,
+          'Megabytes (MB)': 1048576,
+          'Gigabytes (GB)': 1073741824,
+          'Terabytes (TB)': 1099511627776
+        }
+      },
+      pressure: {
+        units: {
+          'Pascals': 1,
+          'Kilopascals': 1000,
+          'Bars': 100000,
+          'Atmospheres': 101325,
+          'PSI': 6894.757,
+          'mmHg': 133.322
+        }
+      },
+      angle: {
+        units: {
+          'Degrees': 1,
+          'Radians': 57.295779513,
+          'Gradians': 0.9
+        }
+      }
+    };
+
+    let activeConvKey = 'length';
+    function setupConverter(key) {
+      activeConvKey = key;
+      const cfg = CONVERTERS[key];
+      const fromSel = document.getElementById('convFrom');
+      const toSel = document.getElementById('convTo');
+      fromSel.innerHTML = '';
+      toSel.innerHTML = '';
+
+      const names = cfg.special ? cfg.units : Object.keys(cfg.units);
+      names.forEach((u, idx) => {
+        fromSel.add(new Option(u, u));
+        toSel.add(new Option(u, u));
+        if (idx === 1) toSel.selectedIndex = 1;
+      });
+      document.getElementById('convNote').textContent = cfg.note || '';
+      runConvert();
+    }
+
+    function runConvert() {
+      const val = parseFloat(document.getElementById('convInput').value);
+      const from = document.getElementById('convFrom').value;
+      const to = document.getElementById('convTo').value;
+      if (Number.isNaN(val)) {
+        document.getElementById('convOutput').textContent = 'Enter a valid number';
+        return;
+      }
+      const cfg = CONVERTERS[activeConvKey];
+      let res = val;
+
+      if (cfg.special && activeConvKey === 'temp') {
+        let celsius = val;
+        if (from.startsWith('Fahrenheit')) celsius = (val - 32) * (5 / 9);
+        else if (from.startsWith('Kelvin')) celsius = val - 273.15;
+
+        if (to.startsWith('Fahrenheit')) res = celsius * (9 / 5) + 32;
+        else if (to.startsWith('Kelvin')) res = celsius + 273.15;
+        else res = celsius;
+      } else {
+        const baseVal = val * cfg.units[from];
+        res = baseVal / cfg.units[to];
+      }
+      document.getElementById('convOutput').textContent = `${Number(res.toFixed(8))} ${to}`;
+    }
+  </script>
+</body>
+</html>
